@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Waiting</title>
+
+  <style>
+    body {
+      background-color: #000;
+      color: #fff;
+      font-family: "Courier New", monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: left;
+      padding: 40px;
+    }
+
+    h2 {
+      margin-bottom: 30px;
+    }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .controls input {
+      flex: 2 1 150px; 
+      min-width: 100px;
+      max-width: 350px;
+    }
+
+    .controls button {
+      flex: 1 1 80px; 
+      min-width: 60px;
+    }
+
+    input {
+      background-color: #000;
+      color: #fff;
+      border: 1px solid #fff;
+      padding: 8px;
+      padding-right:8px;
+      font-family: inherit;
+    }
+
+    button {
+      background-color: #eaeaea;
+      color: #000;
+      border: 1px solid #eaeaea;
+      padding: 8px 12px;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    #description1, #description2, #output, #result {
+      font-size: clamp(14px, 4vw, 17px);
+    }
+
+    input, button {
+      font-size: clamp(14px, 4vw, 18px);
+    }
+
+    #description1 {
+      margin-bottom: 20px;
+      max-width: 700px;
+      line-height: 1.8;
+      color: #c5c5c5;
+    }
+
+    #description2 {
+      margin-bottom: 30px;
+      max-width: 700px;
+      line-height: 1.8;
+      color: #489dff;
+    }
+
+    #error {
+      margin-top: 13px;
+      color: #ff7272;
+      min-height: 15px;
+      text-align: left;
+      font-size: 14px;
+    }
+
+    #output {
+      margin-top: 30px;
+      letter-spacing: 8px;
+      line-height: 1.6;
+      word-break: break-all;
+      text-align: left;
+
+      max-height: 300px;
+      width: 100%;
+      overflow-y: auto;
+
+      outline: none;
+    }
+
+    .highlight {
+      color: #489dff;
+      font-weight: bold;
+      text-shadow: 0 0 8px #489dff;
+    }
+
+    #result {
+      margin-top: 45px;
+      margin-bottom: 80px;
+      line-height: 1.8;
+      color: #489dff;
+      white-space: pre-line;
+    }
+
+    @keyframes blink {
+      0%   { opacity: 1; }
+      5%  { opacity: 0; }
+      50%  { opacity: 1; }
+      55%  { opacity: 0; }
+      80%  { opacity: 1; }
+      100% { opacity: 1; }
+    }
+
+    .blink {
+      animation: blink 0.5s ease-in-out 1;
+    }
+
+  </style>
+</head>
+
+<body>
+  <h2>The Waiting</h2>
+
+  <div id="description1">
+    This is a world of its own. <br>
+    When you press the "Start" button, characters come into being. <br>
+    The word you entered travels across unimaginable distances and appears before your eyes by an exceedingly rare probability. <br>
+  </div>
+
+  <div id="description2">
+    From now on, there is only waiting — until it breaks through that probability and appears. <br>
+  </div>
+
+  <div class="controls">
+    <input id="wordInput" type="text" placeholder="enter a word" />
+    <div class="button-group">
+      <button onclick="start()">Start</button>
+      <button onclick="reset()">Reset</button>
+    </div>
+  </div>
+
+  <div id="error"></div>
+
+  <div id="output" tabindex="0"></div>
+
+  <div id="result"></div>
+
+  <script>
+    const chars = "abcdefghijklmnopqrstuvwxyz";
+    const CHARS_PER_FRAME = 80; 
+
+    let outputText = "";
+    let targetWord = "";
+    let running = false;
+
+    function start() {
+      const input = document.getElementById("wordInput");
+      const errorEl = document.getElementById("error");
+
+      targetWord = input.value.trim();
+      errorEl.innerText = "";
+
+      if (!targetWord) {
+        errorEl.innerText = "Please enter a word.";
+        return;
+      }
+
+      if (targetWord.length < 2) {
+        errorEl.innerText = "The word must be at least 2 characters long.";
+        return;
+      }
+
+      if (!/^[a-z]+$/.test(targetWord)) {
+        errorEl.innerText = "Only lowercase English letters (a–z) are allowed.";
+        return;
+      }
+
+      reset();
+      running = true;
+
+      requestAnimationFrame(loop);
+    }
+
+    function loop() {
+      if (!running) return;
+
+      const outputEl = document.getElementById("output");
+      
+      for (let i = 0; i < CHARS_PER_FRAME; i++) {
+        const randomChar = chars[Math.floor(Math.random() * chars.length)];
+        outputText += randomChar;
+
+        const index = outputText.indexOf(targetWord);
+        if (index !== -1) {
+          running = false;
+
+          const before = outputText.slice(0, index);
+          const match = outputText.slice(index, index + targetWord.length);
+          const after = outputText.slice(index + targetWord.length);
+
+          outputEl.innerHTML =
+            before +
+            `<span class="highlight">${match}</span>` +
+            after;
+
+          requestAnimationFrame(() => {
+            outputEl.scrollTop = outputEl.scrollHeight;
+          });
+
+          requestAnimationFrame(() => {
+            window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+          });
+
+          const position = index + 1;
+          const probability = calculateProbability(targetWord);
+
+          document.getElementById("result").innerText =
+            `found it!\n` +
+            `→ Starts at position ${position}\n` +
+            `→ The probability that the word you entered appears in this world is... ${probability}%`;
+
+          setTimeout(() => {
+            outputEl.classList.add("blink");
+
+            setTimeout(() => {
+              outputEl.classList.remove("blink");
+            }, 800);
+
+          }, 1100);
+          
+          return;
+        }
+      }
+      outputEl.innerHTML = outputText; 
+      outputEl.scrollTop = outputEl.scrollHeight;
+
+      requestAnimationFrame(loop);
+    }
+
+    function calculateProbability(word) {
+      const N = chars.length;
+      const L = word.length;
+      return (Math.pow(1 / N, L) * 100).toFixed(8);
+    }
+
+    function reset() {
+      running = false;
+      outputText = "";
+      document.getElementById("output").innerText = "";
+      document.getElementById("result").innerText = "";
+    }
+
+    document.getElementById("wordInput").addEventListener("input", () => {
+      document.getElementById("error").innerText = "";
+    });
+
+    document.getElementById("wordInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        start();
+      }
+    });
+  </script>
+</body>
+</html>
